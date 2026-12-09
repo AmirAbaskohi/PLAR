@@ -2,7 +2,7 @@
 
 # Look Ahead, Speak Once: Latent Reasoning Distilled from Privileged Solver Plans for Long-Horizon Visual Puzzles
 
-[Amirhossein Abaskohi](https://openreview.net/profile?id=~Amirhossein_Abaskohi1)¹, [Yuhang He](https://openreview.net/profile?id=~Yuhang_He3)², [Neel Joshi](https://openreview.net/profile?id=~Neel_Joshi1)², [Peter West](https://openreview.net/profile?id=~Peter_West1)¹, [Giuseppe Carenini](https://openreview.net/profile?id=~Giuseppe_Carenini2)¹, [Vibhav Vineet](https://openreview.net/profile?id=~Vibhav_Vineet5)²
+[Amirhossein Abaskohi](https://amirabaskohi.github.io/)¹, [Yuhang He](https://yuhanghe01.github.io/)², [Neel Joshi](https://neelj.com/)², [Peter West](https://peterwestai.notion.site/)¹, [Giuseppe Carenini](https://www.cs.ubc.ca/~carenini/)¹, [Vibhav Vineet](https://vibhav-vineet.github.io/)²
 
 ¹The University of British Columbia &nbsp;&nbsp;&nbsp; ²Microsoft Research
 
