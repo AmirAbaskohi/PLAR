@@ -1,0 +1,118 @@
+# PLAR training (src/train.py). Override any default from the command line: --set k=2 lr=1e-4 loss.grid=0.5
+defaults:
+  data_dir: data/train_v2              # from python src/data_gen.py (k future boards per row; default 4)
+  # phase 1: fully visible puzzles (the memory puzzles mazemem_train, cards_train are for phase 2)
+  envs: [sokoban_train, sliding3_train, sliding4_train, lightsout_train, hanoi_train, maze_train]
+  # test: unseen puzzles at training difficulty, longer solutions, unseen board sizes, and the budget-sweep sets
+  eval_envs: [sokoban_train, sliding3_train, sliding4_train, lightsout_train, hanoi_train, maze_train,
+              sokoban_long, sliding3_long, sliding4_long, hanoi_long, maze_big, sokoban7, lightsout6,
+              sokoban_easy, sliding_easy, lightsout_easy]
+  val_mod: 50                          # puzzles with hash % 50 == 0 are held out (teacher-forced validation)
+  # latent thinking: (k + 1) * m latent steps per decision; group 0 = current board, group j = board after move j
+  reasoning: latent                    # latent | text (baseline: writes the boards and plan as text, VAGEN-style)
+  k: 4                                 # imagined steps (must be <= data_gen --k)
+  m: 2                                 # latents per imagined step; 0 = no latents (plain action fine-tuning)
+  k_random: true                       # each step trains with a random depth 0..k (test-time depth scaling)
+  bottleneck: true                     # the answer sees only the latents (false = ablation: latents get bypassed)
+  world_model: true                    # false = ablation: same latents, action loss only
+  text_max_new: 512                    # generation cap for reasoning: text
+  # baselines (see README, "Baselines"):
+  #   reasoning: wm_policy   = policy of a separate world model (its prediction is in the prompt; m = 0)
+  #   wm_target: vision      = latents predict the vision encoder's features of the screens along the plan (MIRAGE-style)
+  #   coconut_stage: 1..k+1  = Coconut curriculum stage (the first s reasoning steps are latents; no board targets,
+  #                            no bottleneck); stage 1 starts from the text world model, stage s from stage s - 1
+  wm_target: board
+  coconut_stage: null
+  # phase 2 settings (defaults for --phase 2 are in the phase2 block below)
+  mem: 0                               # memory vectors carried from one decision to the next (needs m >= mem)
+  window: 4                            # consecutive decisions trained together (backprop through the memory)
+  burn_max: 0                          # decisions just before a window replayed without gradient (0: the memory goes
+                                       # straight from the episode's first decision, run with gradient, to the window)
+  carry: true                          # false = control run: same memory slots and windows, nothing carried
+  checkpoint_steps: false              # windows: recompute each decision in the backward pass (saves memory)
+  init_from: null                      # checkpoint folder to start from (phase 2: the phase-1 final)
+  extra_data: []                       # more data folders in data_gen format (e.g. DAgger rounds)
+  history_images: 0                    # baseline: also show the previous n screenshots in the prompt
+  loss: {action: 1.0, grid: 1.0, move: 0.5, dist: 0.2, dead: 0.2}
+  lora: {r: 64, alpha: 128, dropout: 0.05}   # language model only; the vision tower stays frozen
+  dtype: bfloat16
+  global_batch: 32                     # micro_batch x GPUs x gradient accumulation (accumulation is derived)
+  micro_batch: 4                       # per GPU (8 runs out of memory for the 4B model on a 48GB GPU)
+  epochs: 2
+  max_steps: null                      # set (e.g. 30) for a short smoke run
+  lr: 2.0e-4                           # LoRA
+  lr_extra: 1.0e-3                     # latent input projection + world-model heads
+  weight_decay: 0.0
+  warmup: 0.03
+  grad_clip: 1.0
+  workers: 6                           # dataloader workers per GPU (render + process screenshots)
+  log_every: 10
+  eval_every: 200
+  eval_batches: 40                     # per GPU
+  save_every: 200
+  seed: 0
+  wandb: true
+  wandb_project: plar
+  wandb_entity: null                   # your W&B team, or null for your default entity
+  ckpt_root: null                      # null = $PLAR_ROOT/checkpoints
+
+# --phase 2: carried memory, trained on windows of consecutive decisions, all puzzles including the memory
+# ones, starting from a phase-1 checkpoint (--set init_from=...). Command-line --set still overrides these.
+phase2:
+  mem: 2
+  envs: [sokoban_train, sliding3_train, sliding4_train, lightsout_train, hanoi_train, maze_train, mazemem_train, cards_train]
+  eval_envs: [mazemem_train, cards_train, mazemem_big, cards_big, sokoban_train, sokoban_long, maze_big, hanoi_long]
+  epochs: 1
+  lr: 1.0e-4
+  micro_batch: 2                       # with checkpoint_steps (micro 1 without it ran out of memory and took 71 s/step)
+  checkpoint_steps: true
+
+# --phase 3 (src/grpo.py): GRPO on the agent's own play, no teacher, from the phase-2 checkpoint (--init).
+# The architecture comes from that checkpoint; these settings are the RL ones. Command-line --set overrides.
+phase3:
+  group: 8                             # episodes per puzzle (GRPO group)
+  puzzles_per_iter: 32                 # new puzzles per iteration, split over the GPUs
+  iters: 60
+  temperature: 1.0                     # sampling of the action tokens in rollouts (latents are deterministic)
+  rollout_batch: 32                    # decisions per forward pass while playing
+  window: 4                            # decisions recomputed together, gradients through the memory inside
+  micro_windows: 2                     # windows per backward pass (memory)
+  max_windows: 48                      # per GPU and iteration (caps the update time)
+  checkpoint_steps: true
+  lr: 5.0e-6
+  lr_extra: 5.0e-6
+  save_every: 5
+  seed_start: 4000000                  # disjoint from data_gen (1e6+) and DAgger (3e6+)
+  exclude_seeds: ["1000-1200", "2000-2200"]
+
+# Model presets. latent_open is added after the chat prompt if the template does not already end with it;
+# latent_close + "Action:" follows the latents. Thinking models wrap the latents in their think tags.
+# `train:` overrides defaults for that model (e.g. a smaller micro_batch for larger models).
+# Larger models (Qwen3-VL-32B) need FSDP or model parallelism, which phase 1 does not do yet.
+models:
+  qwen3-vl-2b-thinking:  {hf_id: Qwen/Qwen3-VL-2B-Thinking,  latent_open: "<think>\n", latent_close: "\n</think>\n\n", end_text: "<|im_end|>"}
+  qwen3-vl-4b-thinking:  {hf_id: Qwen/Qwen3-VL-4B-Thinking,  latent_open: "<think>\n", latent_close: "\n</think>\n\n", end_text: "<|im_end|>"}
+  qwen3-vl-8b-thinking:  {hf_id: Qwen/Qwen3-VL-8B-Thinking,  latent_open: "<think>\n", latent_close: "\n</think>\n\n", end_text: "<|im_end|>",
+                          train: {micro_batch: 2}}
+  qwen3-vl-2b-instruct:  {hf_id: Qwen/Qwen3-VL-2B-Instruct,  latent_open: "", latent_close: "", end_text: "<|im_end|>"}
+  qwen3-vl-4b-instruct:  {hf_id: Qwen/Qwen3-VL-4B-Instruct,  latent_open: "", latent_close: "", end_text: "<|im_end|>"}
+  qwen3-vl-8b-instruct:  {hf_id: Qwen/Qwen3-VL-8B-Instruct,  latent_open: "", latent_close: "", end_text: "<|im_end|>",
+                          train: {micro_batch: 2}}
+  qwen2.5-vl-3b-instruct: {hf_id: Qwen/Qwen2.5-VL-3B-Instruct, latent_open: "", latent_close: "", end_text: "<|im_end|>"}
+  qwen2.5-vl-7b-instruct: {hf_id: Qwen/Qwen2.5-VL-7B-Instruct, latent_open: "", latent_close: "", end_text: "<|im_end|>",
+                          train: {micro_batch: 2}}
+  # Other model families. These need the second environment (transformers 5.22.2, peft 0.21.2; see README,
+  # "Installation").
+  # lora_targets: GLM fuses gate/up into gate_up_proj; Qwen3.5's linear-attention layers project with
+  # in_proj_qkv / in_proj_z / out_proj. Gemma 4: thinking is switched on through the chat template, the thought
+  # sits between <|channel>thought and <channel|>, images go to the processor nested per prompt, and its audio
+  # tower (unused) has no sdpa attention.
+  glm-4.1v-9b-thinking:  {hf_id: zai-org/GLM-4.1V-9B-Thinking, latent_open: "<think>", latent_close: "</think>\n<answer>", end_text: "<|user|>",
+                          lora_targets: '.*language_model.*\.(q_proj|k_proj|v_proj|o_proj|gate_up_proj|down_proj)',
+                          train: {micro_batch: 1}}            # 9B: the 4B latent runs already needed micro 2
+  gemma-4-e4b:           {hf_id: google/gemma-4-E4B-it, latent_open: "<|channel>thought\n", latent_close: "<channel|>", end_text: "<turn|>",
+                          chat_template_kwargs: {enable_thinking: true}, nested_images: true,
+                          attn: {text_config: sdpa, vision_config: sdpa, audio_config: eager},
+                          train: {micro_batch: 2}}
+  qwen3.5-4b:            {hf_id: Qwen/Qwen3.5-4B, latent_open: "<think>\n", latent_close: "\n</think>\n\n", end_text: "<|im_end|>",
+                          lora_targets: '.*language_model.*\.(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj|in_proj_qkv|in_proj_z|out_proj)'}

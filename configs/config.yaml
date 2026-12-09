@@ -1,0 +1,102 @@
+# Puzzle sets (generators, sizes, move limits) and the models of the reasoning-budget study.
+episodes: 30            # levels per env (same seeds for every model and budget)
+history: 10             # previous actions shown in the prompt
+budgets: [0, 128, 256, 512, 1024, 2048, 4096, 8192]   # max thinking tokens per decision
+
+envs:
+  sokoban:   {size: 6, boxes: 1, inner_walls: 2, reverse_steps: 60, min_optimal: 6, max_steps: 30}
+  sliding:   {size: 3, scramble: 10, min_optimal: 6, max_steps: 30}
+  lightsout: {size: 4, presses: 4, min_optimal: 3, max_steps: 20}
+  # easier variants (same generators), for calibrating where the 8B model is off the floor
+  sokoban_easy:   {type: sokoban, size: 6, boxes: 1, inner_walls: 2, reverse_steps: 30, min_optimal: 3, max_optimal: 5, max_steps: 20}
+  sliding_easy:   {type: sliding, size: 3, scramble: 5, min_optimal: 3, max_optimal: 5, max_steps: 20}
+  lightsout_easy: {type: lightsout, size: 3, presses: 2, min_optimal: 2, max_steps: 12}
+  # training variants with many distinct levels: the target is random and shown next to the board
+  # (the easy sliding / lights-out configs have only ~20 / ~36 distinct levels, so they are eval-only)
+  sliding_goal:   {type: sliding, size: 3, scramble: 5, min_optimal: 3, max_optimal: 5, random_goal: true, max_steps: 20}
+  lightsout_goal: {type: lightsout, size: 3, presses: 2, min_optimal: 2, random_goal: true, max_steps: 12}
+  lightsout4_goal: {type: lightsout, size: 4, presses: 3, min_optimal: 2, max_optimal: 3, random_goal: true, max_steps: 15}
+
+  # ---- v2 training distributions: many distinct puzzles, a range of difficulty, and a target picture on
+  # half of the levels (the other half use the standard goal). [lo, hi] = drawn per level.
+  sokoban_train:   {type: sokoban, size: 6, boxes: 1, inner_walls: 2, reverse_steps: 60, min_optimal: 2, max_optimal: 10, max_steps: 30}
+  sliding3_train:  {type: sliding, size: 3, scramble: [4, 40], min_optimal: 2, max_optimal: 14, random_goal: 0.5, max_steps: 30}
+  sliding4_train:  {type: sliding, size: 4, scramble: [4, 24], min_optimal: 2, max_optimal: 12, random_goal: 0.5, max_steps: 30}
+  lightsout_train: {type: lightsout, size: [3, 5], presses: [1, 6], min_optimal: 1, random_goal: 0.5, max_steps: 20}
+  # ---- v2 test sets (never trained on). In-distribution = the *_train configs above at the eval seeds,
+  # which data_gen keeps out of training. Longer solutions than any training level, and an unseen board size:
+  sokoban_long:    {type: sokoban, size: 6, boxes: 1, inner_walls: 2, reverse_steps: 150, min_optimal: 11, max_optimal: 18, max_steps: 40}
+  sokoban7:        {type: sokoban, size: 7, boxes: 1, inner_walls: 3, reverse_steps: 60, min_optimal: 2, max_optimal: 10, max_steps: 30}
+  sliding3_long:   {type: sliding, size: 3, scramble: [30, 60], min_optimal: 15, max_optimal: 20, random_goal: 0.5, max_steps: 40}
+  sliding4_long:   {type: sliding, size: 4, scramble: [20, 30], min_optimal: 13, max_optimal: 16, random_goal: 0.5, max_steps: 40}
+  lightsout6:      {type: lightsout, size: 6, presses: [2, 6], min_optimal: 2, random_goal: 0.5, max_steps: 20}
+  # ---- more puzzles (v2) ----
+  hanoi_train:     {type: hanoi, disks: [4, 6], min_optimal: 2, max_optimal: 30, max_steps: 50}
+  maze_train:      {type: maze, cells: [3, 4], loops: 0.1, min_optimal: 4, max_steps: 40}
+  hanoi_long:      {type: hanoi, disks: 7, min_optimal: 31, max_optimal: 127, max_steps: 160}   # unseen size, longer
+  maze_big:        {type: maze, cells: 5, loops: 0.1, min_optimal: 8, max_steps: 60}
+  # memory puzzles (phase 2): the full picture is shown only on the first screen, so the agent must remember it
+  mazemem_train:   {type: maze, cells: [3, 4], loops: 0.1, min_optimal: 4, view: 1, preview: 1, max_steps: 40}
+  cards_train:     {type: cards, shapes: [[2, 3], [2, 4], [3, 4]], max_steps: 30}
+  mazemem_big:     {type: maze, cells: 5, loops: 0.1, min_optimal: 8, view: 1, preview: 1, max_steps: 60}
+  cards_big:       {type: cards, shapes: [[4, 4]], max_steps: 40}
+
+models:
+  # Qwen3-VL on vLLM 0.11: the deepstack merge allocates extra memory per prefill
+  # token that vLLM's startup memory profiling does not account for. With the default
+  # gpu_memory_utilization (0.9) a large image prefill can run out of memory inside
+  # masked_scatter_ ("Error during masked scatter operation"). Leave more headroom.
+  # ---- local (vLLM), fits on 2x 48GB GPUs (RTX A6000 / RTX 6000 Ada) ----
+  qwen3-vl-8b-thinking:
+    {backend: vllm, hf_id: Qwen/Qwen3-VL-8B-Thinking, thinking: native, tp: 1,
+     limit_mm_per_prompt: {image: 10, video: 0}, gpu_memory_utilization: 0.8}
+  qwen3-vl-8b-instruct:      # no native thinking; budget > 0 asks for <think> ... </think>
+    {backend: vllm, hf_id: Qwen/Qwen3-VL-8B-Instruct, thinking: prompted, tp: 1, temperature: 0.7, top_p: 0.8,
+     limit_mm_per_prompt: {image: 10, video: 0}, gpu_memory_utilization: 0.8}
+  qwen3-vl-32b-thinking:
+    {backend: vllm, hf_id: Qwen/Qwen3-VL-32B-Thinking, thinking: native, tp: 2,
+     limit_mm_per_prompt: {image: 10, video: 0}, gpu_memory_utilization: 0.8}
+  qwen3.5-9b:
+    {backend: vllm, hf_id: Qwen/Qwen3.5-9B, thinking: native, tp: 1, chat_template_kwargs: {enable_thinking: true}}
+  qwen3.5-27b:
+    {backend: vllm, hf_id: Qwen/Qwen3.5-27B, thinking: native, tp: 2, chat_template_kwargs: {enable_thinking: true}}
+  kimi-vl-a3b-thinking:
+    {backend: vllm, hf_id: moonshotai/Kimi-VL-A3B-Thinking-2506, thinking: native, tp: 1,
+     think_open: "◁think▷", think_close: "◁/think▷", temperature: 0.8, top_p: 1.0,
+     limit_mm_per_prompt: {image: 10}, gpu_memory_utilization: 0.85}
+
+  qwen3-vl-4b-thinking:      # 4B student for fast iteration (pairs with qwen3-4b-thinking)
+    {backend: vllm, hf_id: Qwen/Qwen3-VL-4B-Thinking, thinking: native, tp: 1,
+     limit_mm_per_prompt: {image: 10, video: 0}, gpu_memory_utilization: 0.8}
+
+  # ---- text-only teachers (text-world teacher check: run with --obs text) ----
+  # Main pair is same-size: qwen3-8b -> qwen3-vl-8b-thinking (identical LM architecture);
+  # qwen3-4b-thinking -> qwen3-vl-4b-thinking for fast iteration. 30B/32B = scale ablation only.
+  # Same tokenizer family as Qwen3-VL. FP8 checkpoints fit one 48GB GPU (weight-only FP8 on Ampere);
+  # if FP8 fails on RTX A6000, use the bf16 repo (drop -FP8) with tp: 2.
+  qwen3-8b:
+    {backend: vllm, hf_id: Qwen/Qwen3-8B, text_only: true, thinking: native, tp: 1,
+     chat_template_kwargs: {enable_thinking: true}}
+  qwen3-4b-thinking:
+    {backend: vllm, hf_id: Qwen/Qwen3-4B-Thinking-2507, text_only: true, thinking: native, tp: 1}
+  qwen3-30b-a3b-thinking:
+    {backend: vllm, hf_id: Qwen/Qwen3-30B-A3B-Thinking-2507-FP8, text_only: true, thinking: native, tp: 1}
+  qwen3-32b:
+    {backend: vllm, hf_id: Qwen/Qwen3-32B-FP8, text_only: true, thinking: native, tp: 1,
+     chat_template_kwargs: {enable_thinking: true}}
+
+  # ---- API (2.8T params, cannot run locally). No exact token budget: sweep effort levels ----
+  kimi-k3:
+    backend: openai
+    base_url: https://api.moonshot.ai/v1
+    model: kimi-k3
+    api_key_env: MOONSHOT_API_KEY
+    budgets: [low, high, max]
+    levels:
+      low: {reasoning_effort: low}
+      high: {reasoning_effort: high}
+      max: {reasoning_effort: max}
+
+  # ---- no GPU: sanity checks of the loop ----
+  oracle: {backend: mock, policy: oracle, budgets: [0]}
+  random: {backend: mock, policy: random, budgets: [0]}

@@ -1,0 +1,4 @@
+# Environment B: Gemma 4, GLM-4.1V and Qwen3.5 agents. Install on top of environment A (in a copy of it).
+transformers==5.22.2
+peft==0.21.2
+flash-linear-attention   # optional: fast Gated DeltaNet kernels for Qwen3.5
