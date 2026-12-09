@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Look Ahead, Speak Once: Latent Reasoning Distilled from Privileged Solver Plans</title>
+<meta name="description" content="PLAR distills an exact solver's plan into the latent reasoning of a vision-language agent: 10 latent vectors per move instead of thousands of thinking tokens.">
+<meta property="og:title" content="Look Ahead, Speak Once">
+<meta property="og:description" content="Latent reasoning distilled from privileged solver plans for long-horizon visual puzzles.">
+<meta property="og:image" content="static/video/PLAR_overview_poster.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #17161f;
+    --ink-2: #4b4a57;
+    --muted: #7a7986;
+    --paper: #ffffff;
+    --wash: #f4f3fa;
+    --rule: #e3e1ec;
+    --purple: #6250d6;
+    --purple-dark: #4b3bb8;
+    --purple-tint: #ecebfb;
+    --red: #d23a2a;
+    --serif: "Newsreader", Georgia, serif;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --text: 42rem;
+    --wide: 70rem;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 17px/1.65 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--purple-dark); text-underline-offset: 3px; }
+  a:hover { color: var(--purple); }
+  :focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; border-radius: 4px; }
+  img { max-width: 100%; height: auto; display: block; }
+
+  .text { max-width: var(--text); margin: 0 auto; padding: 0 1.5rem; }
+  .wide { max-width: var(--wide); margin: 0 auto; padding: 0 1.5rem; }
+
+  /* hero */
+  header.hero { text-align: center; padding: 5.5rem 1.5rem 2.5rem; }
+  .hero h1 {
+    font: 500 clamp(2.6rem, 6.2vw, 4.6rem)/1.02 var(--serif);
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+  .hero .subtitle {
+    font: 400 clamp(1.2rem, 2.3vw, 1.6rem)/1.35 var(--serif);
+    color: var(--ink-2);
+    max-width: 40rem;
+    margin: 1.1rem auto 0;
+  }
+  .authors { margin: 2.2rem auto 0; max-width: 52rem; font-size: 1.05rem; line-height: 1.9; }
+  .authors a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  .authors a:hover { color: var(--purple-dark); border-bottom-color: var(--purple); }
+  .authors sup { color: var(--muted); font-size: 0.7em; margin-left: 1px; }
+  .affils { color: var(--ink-2); font-size: 0.95rem; margin-top: 0.4rem; }
+  .affils span + span { margin-left: 1.6rem; }
+  .logos { display: flex; justify-content: center; align-items: center; gap: 3rem; margin-top: 1.6rem; flex-wrap: wrap; }
+  .logos img { height: 40px; width: auto; }
+  .links { display: flex; justify-content: center; gap: 0.7rem; flex-wrap: wrap; margin-top: 2rem; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    font: 600 0.95rem/1 var(--sans);
+    padding: 0.8rem 1.2rem; border-radius: 999px;
+    background: var(--ink); color: #fff; text-decoration: none;
+    transition: background-color 0.15s;
+  }
+  .btn:hover { background: var(--purple); color: #fff; }
+  .btn svg { width: 18px; height: 18px; fill: currentColor; }
+  .btn[aria-disabled="true"] { background: var(--wash); color: var(--muted); pointer-events: none; }
+  .btn .soon { font-weight: 500; font-size: 0.8rem; }
+
+  /* video */
+  .video-frame { margin: 2.5rem auto 0; max-width: 64rem; padding: 0 1.5rem; }
+  .video-frame video { width: 100%; display: block; border-radius: 14px; border: 1px solid var(--rule); background: #faf9f6; }
+
+  /* sections */
+  section { padding: 4.5rem 0 0; }
+  section.band { background: var(--wash); padding: 4.5rem 0; margin-top: 4.5rem; }
+  section.band + section { padding-top: 4.5rem; }
+  h2 { font: 500 clamp(1.8rem, 3.4vw, 2.4rem)/1.15 var(--serif); letter-spacing: -0.01em; margin: 0 0 1.1rem; }
+  h3 { font: 600 1.1rem/1.4 var(--sans); margin: 2.2rem 0 0.5rem; }
+  p { margin: 0 0 1.1rem; }
+  .lede { font: 400 clamp(1.25rem, 2.2vw, 1.5rem)/1.5 var(--serif); color: var(--ink); }
+  .lede strong { font-weight: 600; }
+  figure { margin: 2rem auto 0; }
+  figcaption { color: var(--ink-2); font-size: 0.92rem; line-height: 1.55; margin-top: 0.9rem; max-width: var(--text); }
+  figure.center figcaption { margin-left: auto; margin-right: auto; }
+  .fig-card { background: #fff; border: 1px solid var(--rule); border-radius: 14px; padding: 1.5rem; }
+
+  ol.phases { list-style: none; counter-reset: phase; padding: 0; margin: 2rem 0 0; display: grid; gap: 1.4rem; }
+  ol.phases li { counter-increment: phase; display: grid; grid-template-columns: 2.6rem 1fr; gap: 0.2rem 1rem; }
+  ol.phases li::before {
+    content: counter(phase);
+    grid-row: span 2;
+    width: 2.6rem; height: 2.6rem; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--purple); color: #fff; font: 600 1.05rem/1 var(--sans);
+  }
+  ol.phases strong { display: block; font-weight: 600; }
+  ol.phases span { color: var(--ink-2); }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; }
+  @media (max-width: 860px) { .split { grid-template-columns: 1fr; gap: 1.5rem; } }
+
+  /* latent plan explorer */
+  .explorer { margin-top: 2.2rem; background: #fff; border: 1px solid var(--rule); border-radius: 16px; padding: 1.6rem; }
+  .steps { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  .steps button {
+    font: 600 0.92rem/1 var(--sans); padding: 0.65rem 0.95rem; border-radius: 10px;
+    border: 1px solid var(--rule); background: #fff; color: var(--ink); cursor: pointer;
+  }
+  .steps button[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); color: #fff; }
+  .steps button.beyond:not([aria-pressed="true"]) { border-style: dashed; color: var(--ink-2); }
+  .steps .play { margin-left: auto; background: var(--ink); color: #fff; border-color: var(--ink); }
+  .steps .play:hover { background: var(--purple); border-color: var(--purple); }
+  .boards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6rem; margin-top: 1.6rem; }
+  .board h4 { font: 600 0.98rem/1.3 var(--sans); margin: 0 0 0.25rem; }
+  .board .sub { color: var(--muted); font-size: 0.86rem; margin: 0 0 0.7rem; min-height: 1.3em; }
+  .board.latent h4 { color: var(--purple-dark); }
+  .board svg { width: 100%; height: auto; display: block; border-radius: 6px; }
+  .verdict { margin-top: 1.3rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 0.95rem; min-height: 3.2em; }
+  .verdict b { color: var(--ink); }
+  @media (max-width: 600px) { .logos { gap: 1.6rem; } .logos img { height: 30px; } .affils span { display: block; } .affils span + span { margin-left: 0; } }
+  @media (max-width: 760px) { .boards { grid-template-columns: 1fr 1fr; } .board.input { grid-column: span 2; max-width: 60%; } }
+
+  /* tables */
+  .table-wrap { overflow-x: auto; margin-top: 1.8rem; border: 1px solid var(--rule); border-radius: 14px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: 0.62rem 0.9rem; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--rule); background: #fafafd; }
+  thead tr:first-child th { border-bottom: none; padding-bottom: 0.1rem; }
+  thead .grp { text-align: center; color: var(--ink-2); font-weight: 500; }
+  tbody td { border-bottom: 1px solid #f0eff5; }
+  tbody tr.section td { background: #fafafd; color: var(--muted); font-size: 0.85rem; font-weight: 500; padding-top: 0.5rem; padding-bottom: 0.5rem; }
+  td.cost { color: var(--ink-2); text-align: left; }
+  tr.ours td { background: var(--purple-tint); font-weight: 600; color: var(--ink); border-bottom: none; }
+  tr.ours td:first-child { box-shadow: inset 4px 0 0 var(--purple); }
+  td.up { color: var(--purple-dark); font-size: 0.8rem; font-weight: 600; padding-left: 0; text-align: left; }
+  table.compact { font-size: 0.86rem; }
+  table.compact th, table.compact td { padding: 0.55rem 0.6rem; }
+  table.compact th:nth-child(7), table.compact td:nth-child(7) { border-left: 1px solid var(--rule); }
+  .table-note { color: var(--ink-2); font-size: 0.88rem; margin-top: 0.8rem; }
+
+  /* bibtex */
+  .bib { position: relative; margin-top: 1.4rem; }
+  .bib pre {
+    margin: 0; padding: 1.3rem 1.4rem; background: var(--ink); color: #e9e8f4;
+    border-radius: 14px; overflow-x: auto; font: 400 0.85rem/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  .bib button {
+    position: absolute; top: 0.8rem; right: 0.8rem;
+    font: 600 0.82rem/1 var(--sans); padding: 0.55rem 0.8rem; border-radius: 8px;
+    border: 1px solid #3a3946; background: #26252f; color: #fff; cursor: pointer;
+  }
+  .bib button:hover { background: var(--purple); border-color: var(--purple); }
+
+  footer { margin-top: 5rem; padding: 2.2rem 1.5rem 3rem; border-top: 1px solid var(--rule); text-align: center; color: var(--muted); font-size: 0.88rem; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>Look Ahead, Speak Once</h1>
+  <p class="subtitle">Latent Reasoning Distilled from Privileged Solver Plans for Long-Horizon Visual Puzzles</p>
+
+  <p class="authors">
+    <a href="https://amirabaskohi.github.io/">Amirhossein Abaskohi</a><sup>1</sup>&nbsp;&nbsp;
+    <a href="https://yuhanghe01.github.io/">Yuhang He</a><sup>2</sup>&nbsp;&nbsp;
+    <a href="https://neelj.com/">Neel Joshi</a><sup>2</sup>&nbsp;&nbsp;
+    <a href="https://peterwestai.notion.site/">Peter West</a><sup>1</sup>&nbsp;&nbsp;
+    <a href="https://www.cs.ubc.ca/~carenini/">Giuseppe Carenini</a><sup>1</sup>&nbsp;&nbsp;
+    <a href="https://vibhav-vineet.github.io/">Vibhav Vineet</a><sup>2</sup>
+  </p>
+  <p class="affils"><span><sup>1</sup>The University of British Columbia</span><span><sup>2</sup>Microsoft Research</span></p>
+  <div class="logos">
+    <img src="static/img/ubc.svg" alt="The University of British Columbia" width="181" height="40">
+    <img src="static/img/microsoft.svg" alt="Microsoft" width="188" height="40">
+  </div>
+
+  <nav class="links" aria-label="Paper resources">
+    <a class="btn" href="#" aria-disabled="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5zM8 12h10v1.5H8V12zm0 3.5h10V17H8v-1.5zM8 19h7v1.5H8V19z"/></svg>
+      Paper <span class="soon">(arXiv soon)</span>
+    </a>
+    <a class="btn" href="https://github.com/AmirAbaskohi/PLAR">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+      Code
+    </a>
+    <a class="btn" href="https://huggingface.co/AmirhosseinAbaskohi/PLAR-Qwen3-VL-4B-Thinking">
+      <span aria-hidden="true">🤗</span>
+      Model
+    </a>
+  </nav>
+</header>
+
+<div class="video-frame" id="video">
+  <video controls muted loop playsinline preload="metadata" poster="static/video/PLAR_overview_poster.jpg">
+    <source src="static/video/PLAR_overview.mp4" type="video/mp4">
+    Your browser cannot play this video. <a href="static/video/PLAR_overview.mp4">Download it here.</a>
+  </video>
+</div>
+
+<section>
+  <div class="text">
+    <p class="lede">Vision-language agents solve long puzzles better when they think before they act, but thinking in text costs <strong>thousands of tokens per move</strong>. PLAR lets an agent think ahead in <strong>10 latent vectors</strong> instead, and writes only its move.</p>
+    <p>In puzzles and games, the right reasoning is available during training: the engine knows the true state, and an exact solver knows the optimal plan. PLAR distills this privileged reasoner into the latents of a visual agent. Each group of latents learns to hold the board after one more planned move, so the agent imagines several moves ahead from a single screenshot. The solver is never available at test time.</p>
+  </div>
+  <figure class="wide center">
+    <div class="fig-card" style="max-width: 34rem; margin: 0 auto;">
+      <img src="static/img/teaser.png" alt="Top: success of untrained models as their thinking budget grows to 8k tokens per move, with PLAR at 10 latents matching Kimi K3 at 8k tokens. Bottom: on harder unseen puzzles PLAR reaches 60% versus 49% for fine-tuning without reasoning and 32% for fine-tuning with written reasoning." width="1005" height="1350" >
+    </div>
+    <figcaption>Top: untrained models improve as they think longer, but each move costs thousands of tokens. With 10 latents, PLAR on Qwen3-VL-4B matches Kimi K3 at 8k tokens per move. Bottom: all fine-tuned agents fit the training puzzles; on harder puzzles never seen in training, PLAR generalizes best, and writing the reasoning out falls below no reasoning at all.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="text">
+    <h2>Abstract</h2>
+    <p>Vision-language agents solve long-horizon visual puzzles better when they reason before acting, but explicit reasoning incurs thousands of tokens per move, and fine-tuning agents to write out their reasoning generalizes poorly. Latent reasoning is far cheaper, yet it is unclear what latent steps should contain, and agents often ignore them. In puzzles and games, however, the correct reasoning is available during training: the game engine knows the true state, and an exact solver knows the optimal plan. We introduce PLAR, which distills this privileged reasoner into the latent reasoning of a visual agent. Each group of latents is trained to decode the board after one more planned move, forming a multi-step lookahead. A latent bottleneck, an attention mask that lets the action attend only to the latents, forces the agent to act through it. For puzzles that show the full board only on the first screen, such as a maze whose map is visible at the start but afterwards only around the agent, a few latents are carried across moves as a memory, and reinforcement learning refines the agent on its own play. On harder puzzles unseen in training, PLAR with Qwen3-VL-4B reaches 60% success with only 10 latents per move, versus 49% for action-only fine-tuning and 32% for a text world model writing 486 tokens per move, and outperforms latent reasoning without step targets (e.g., Coconut) and latents that predict future screen features, across five models from three families. With the same number of latents, the gain comes from looking ahead: latents that only encode the current board help little, and success grows with more lookahead steps at test time. On memory puzzles, the memory raises success from 34% to 72% over the same training without it, and reinforcement learning lifts the harder puzzles from 60% to 67%.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="text">
+    <h2>How PLAR works</h2>
+    <p>The agent runs 10 latent steps after the prompt, feeding each hidden state back as the next input. The latents form five groups: group 0 holds the current board and group <i>j</i> the board after the <i>j</i>-th planned move. A latent bottleneck masks the screenshot and the text from the action, so the move can only be computed from the latents. Training has three phases.</p>
+  </div>
+  <figure class="wide">
+    <div class="fig-card"><img src="static/img/method.png" alt="Overview of PLAR's three training phases: privileged distillation into latents, latent memory across moves, and reinforcement learning with GRPO" width="2400" height="980" ></div>
+  </figure>
+  <div class="text">
+    <ol class="phases">
+      <li><strong>Distill the privileged reasoner.</strong><span>The engine and an exact solver play out the optimal plan. Each board along the plan supervises one latent group, and the solver's first move supervises the action.</span></li>
+      <li><strong>Carry a latent memory.</strong><span>Two latents from each move are passed to the next one, so the agent can remember a maze map or card faces that are no longer on screen.</span></li>
+      <li><strong>Learn from its own play.</strong><span>The solver is removed and the agent is trained with GRPO on whether it solves new puzzles. Because of the bottleneck, the reward also trains the latents and the memory.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="text">
+    <h2>Step through a latent plan</h2>
+    <p>The heads used in training can decode every latent group back into a board. This is one move of an unseen long Sokoban puzzle that PLAR solves while action-only fine-tuning and the text world model fail. Pick a step to compare what PLAR imagines with the solver's plan. Red frames mark cells where the two differ.</p>
+  </div>
+  <div class="wide">
+    <div class="explorer" id="explorer">
+      <div class="steps" role="group" aria-label="Lookahead step"></div>
+      <div class="boards">
+        <div class="board input"><h4>Input screen</h4><p class="sub">the only thing the agent sees</p><div data-board="input"></div></div>
+        <div class="board latent"><h4>Decoded from PLAR's latents</h4><p class="sub" data-sub="latent"></p><div data-board="latent"></div></div>
+        <div class="board solver"><h4>Solver's plan</h4><p class="sub" data-sub="solver"></p><div data-board="solver"></div></div>
+      </div>
+      <p class="verdict" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="text">
+    <h2>Thinking in latents, not in words</h2>
+    <p>On puzzles like those seen in training, every trained method is within a few points. The differences appear on harder puzzles with longer solutions or larger boards, which show whether an agent learned to plan or only to imitate. There, PLAR is best in every model family. Writing the same lookahead out as text hurts: one wrong cell early in the text misleads the rest of the plan.</p>
+  </div>
+  <div class="wide">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th></th><th></th><th class="grp" colspan="2">Qwen3-VL-4B</th><th class="grp" colspan="2">Gemma 4 E4B</th><th class="grp" colspan="2">GLM-4.1V-9B</th></tr>
+          <tr><th>Method</th><th style="text-align:left">Reasoning per move</th><th>Train</th><th>Harder</th><th>Train</th><th>Harder</th><th>Train</th><th>Harder</th></tr>
+        </thead>
+        <tbody>
+          <tr class="section"><td colspan="8">No training</td></tr>
+          <tr><td>Base model, thinking</td><td class="cost">about 4,000 tokens</td><td>18.5</td><td>4.4</td><td>14.0</td><td>3.3</td><td>23.2</td><td>6.4</td></tr>
+          <tr class="section"><td colspan="8">No reasoning</td></tr>
+          <tr><td>Action-only fine-tuning</td><td class="cost">none</td><td>87.5</td><td>49.1</td><td>83.8</td><td>44.0</td><td>91.0</td><td>62.0</td></tr>
+          <tr class="section"><td colspan="8">Written reasoning</td></tr>
+          <tr><td>Text world model</td><td class="cost">about 500 tokens</td><td>86.5</td><td>32.1</td><td>83.3</td><td>27.7</td><td>90.2</td><td>49.9</td></tr>
+          <tr><td>Separate world model + policy</td><td class="cost">about 520 tokens, 2 models</td><td>86.3</td><td>35.6</td><td>83.7</td><td>30.6</td><td>89.7</td><td>52.3</td></tr>
+          <tr class="section"><td colspan="8">Latent reasoning</td></tr>
+          <tr><td>Coconut</td><td class="cost">10 latents</td><td>88.2</td><td>51.7</td><td>85.2</td><td>46.4</td><td>90.8</td><td>64.0</td></tr>
+          <tr><td>Visual-feature latents</td><td class="cost">10 latents</td><td>88.8</td><td>54.0</td><td>86.0</td><td>49.7</td><td>91.3</td><td>64.1</td></tr>
+          <tr class="section"><td colspan="8">Ablations of PLAR</td></tr>
+          <tr><td>Without privileged targets</td><td class="cost">10 latents</td><td>88.2</td><td>39.6</td><td>85.0</td><td>35.4</td><td>90.7</td><td>55.0</td></tr>
+          <tr><td>Without bottleneck</td><td class="cost">10 latents</td><td>87.7</td><td>47.0</td><td>85.2</td><td>44.1</td><td>91.3</td><td>60.9</td></tr>
+          <tr><td>Without lookahead</td><td class="cost">10 latents</td><td>88.3</td><td>51.3</td><td>85.0</td><td>46.1</td><td>91.2</td><td>63.1</td></tr>
+          <tr class="ours"><td>PLAR</td><td class="cost">10 latents</td><td>89.3</td><td>59.6</td><td>86.2</td><td>54.9</td><td>91.8</td><td>68.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">Success rate (%) on unseen puzzles from the training distribution (Train, 6 sets) and on harder puzzles (Harder, 7 sets), averaged over sets and three training seeds. All trained methods share the data, backbone and LoRA. Phase 1 results.</p>
+  </div>
+</section>
+
+<section>
+  <div class="text">
+    <h2>Lookahead, not latent count</h2>
+    <p>With the same ten latents, moving them from the current board to four future boards adds 5 to 9 points on harder puzzles, while spending all ten on the current board is barely better than none. Five latents that look ahead beat ten that do not, in every model family.</p>
+    <p>Because the lookahead is a sequence of groups, it can be extended at test time. Success grows up to the trained depth and beyond it. Coconut, whose answer can read the screenshot directly, gains nothing from extra steps.</p>
+  </div>
+  <figure class="wide">
+    <div class="fig-card"><img src="static/img/lookahead.png" alt="Harder-puzzle success: (a) with 10 latents, more lookahead steps help; (b) more latents per step help little; (c) running more lookahead steps at test time keeps helping PLAR beyond the trained depth, unlike Coconut" width="2000" height="690"></div>
+    <figcaption>Success on harder puzzles. (a) With ten latents in every run, looking further ahead helps. (b) More latents per step help little. (c) Running more lookahead steps at test time keeps improving PLAR past its trained depth of four; Coconut stays flat. Dashed lines: action-only fine-tuning.</figcaption>
+  </figure>
+</section>
+
+<section class="band">
+  <div class="wide split">
+    <figure class="center" style="margin-top:0">
+      <div class="fig-card"><img src="static/img/memory.png" alt="A memory maze: the screen shows only a 3x3 window; the board decoded with the memory carried keeps hidden walls almost intact, while with the memory reset about half of them are wrong" width="896" height="799" ></div>
+      <figcaption>A maze shown in full only on the first screen. With memory, the decoded board keeps the hidden walls and the agent reaches the goal in 8 moves; after a reset it fails.</figcaption>
+    </figure>
+    <div>
+      <h2>Remembering and improving through play</h2>
+      <p>In the memory puzzles, a maze and a card-matching game, the full board is shown only on the first screen. Carrying two latents across moves roughly doubles success compared with the same training without carrying, in all five models, even on boards larger than any seen in training.</p>
+      <p>Reinforcement learning on the agent's own play then lifts harder puzzles in every model. It does not improve the latent plan; it teaches the agent to follow it. For Qwen3-VL-4B, moves that depart from the plan drop from 6.4% to 3.4%.</p>
+    </div>
+  </div>
+  <div class="wide">
+    <div class="table-wrap">
+      <table class="compact">
+        <thead>
+          <tr><th></th><th class="grp" colspan="5">Harder puzzles (7 sets)</th><th class="grp" colspan="7" style="border-left:1px solid var(--rule)">Memory puzzles (4 sets)</th></tr>
+          <tr><th>Model</th><th>Action-only</th><th>+ RL</th><th>Phase 1</th><th>Phase 2</th><th>Phase 3</th><th>Action-only</th><th>+ RL</th><th>Phase 1</th><th>No carry</th><th>Reset</th><th>Phase 2</th><th>Phase 3</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Qwen3-VL-4B</td><td>49.1</td><td>52.9</td><td>59.6</td><td>60.1</td><td><b>66.7</b></td><td>15.5</td><td>21.0</td><td>16.0</td><td>34.3</td><td>32.0</td><td>71.5</td><td><b>75.8</b></td></tr>
+          <tr><td>Gemma 4 E4B</td><td>44.0</td><td>47.9</td><td>54.9</td><td>55.4</td><td><b>63.4</b></td><td>12.3</td><td>18.5</td><td>13.0</td><td>30.3</td><td>31.0</td><td>67.3</td><td><b>71.3</b></td></tr>
+          <tr><td>GLM-4.1V-9B</td><td>62.0</td><td>64.1</td><td>68.0</td><td>68.6</td><td><b>72.4</b></td><td>20.8</td><td>25.7</td><td>21.3</td><td>41.5</td><td>37.5</td><td>79.0</td><td><b>81.5</b></td></tr>
+          <tr><td>Qwen2.5-VL-3B</td><td>36.0</td><td>39.9</td><td>47.3</td><td>48.0</td><td><b>57.3</b></td><td>8.3</td><td>15.5</td><td>9.5</td><td>24.3</td><td>24.0</td><td>60.0</td><td><b>66.3</b></td></tr>
+          <tr><td>Qwen3.5-4B</td><td>51.6</td><td>54.9</td><td>61.1</td><td>61.7</td><td><b>67.4</b></td><td>17.0</td><td>22.5</td><td>17.5</td><td>36.5</td><td>33.3</td><td>74.0</td><td><b>77.5</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">Success rate (%), averaged over sets and three training seeds. Action-only: fine-tuning on solver moves; + RL: followed by the same GRPO as phase 3. No carry: phase-2 training with the memory reset at every move. Reset: the phase-2 agent with its memory reset at test time only.</p>
+  </div>
+</section>
+
+<section>
+  <div class="text">
+    <h2>Seven puzzle types</h2>
+    <p>Sokoban, the sliding puzzle (3x3 and 4x4), Lights Out, Tower of Hanoi, mazes, and two memory puzzles, all rendered as images and solved exactly. Harder test sets have longer solutions or larger boards than anything in training.</p>
+  </div>
+  <figure class="wide">
+    <div class="fig-card"><img src="static/img/puzzles.png" alt="Example screens of the seven puzzle types" width="1687" height="777" ></div>
+  </figure>
+</section>
+
+<section>
+  <div class="text">
+    <h2>Models</h2>
+    <p>Weights for the final Qwen3-VL-4B-Thinking agent, after all three phases, are on Hugging Face. The other model families will follow. Loading and evaluation code is in the <a href="https://github.com/AmirAbaskohi/PLAR">GitHub repository</a>.</p>
+  </div>
+  <div class="text">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Base model</th><th style="text-align:left">Training</th><th style="text-align:left">Weights</th></tr></thead>
+        <tbody>
+          <tr><td>Qwen3-VL-4B-Thinking</td><td style="text-align:left">Phases 1, 2 and 3</td><td style="text-align:left"><a href="https://huggingface.co/AmirhosseinAbaskohi/PLAR-Qwen3-VL-4B-Thinking">PLAR-Qwen3-VL-4B-Thinking</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="text">
+    <h2>Citation</h2>
+    <p>The BibTeX entry will be added here once the paper is on arXiv.</p>
+  </div>
+</section>
+
+<footer>
+  The University of British Columbia and Microsoft Research
+</footer>
+
+<script>
+(() => {
+  // Figure 3 of the paper: sokoban_long seed 1007, decision t=2, run with 6 lookahead steps (trained depth 4).
+  const DEC = ["######/#..o.#/#..###/#..$.#/#@...#/######", "######/#..o.#/#..###/#..$.#/#.@..#/######",
+               "######/#..o##/#..###/#..$.#/#..@.#/######", "######/#..o.#/#...##/#..$.#/#...@#/######",
+               "######/#..o##/#...##/#..$@#/#....#/######", "######/#..o##/#...##/#.$@.#/##...#/######",
+               "######/#..o##/#...##/##$..#/##.@.#/######"];
+  const SOL = ["######/#..o.#/#..###/#..$.#/#@...#/######", "######/#..o.#/#..###/#..$.#/#.@..#/######",
+               "######/#..o.#/#..###/#..$.#/#..@.#/######", "######/#..o.#/#..###/#..$.#/#...@#/######",
+               "######/#..o.#/#..###/#..$@#/#....#/######", "######/#..o.#/#..###/#.$@.#/#....#/######",
+               "######/#..o.#/#..###/#.$..#/#..@.#/######"];
+  const MOVES = [null, "RIGHT", "RIGHT", "RIGHT", "UP", "LEFT", "DOWN"];
+  const TRAINED = 4;
+  const C = { wall: "#464646", floor: "#d7d7d7", line: "#b4b4b4", target: "#dc1e1e", box: "#965f28", boxOk: "#28aa3c", player: "#285ae6", wrong: "#d23a2a" };
+
+  const parse = s => s.split("/").map(r => r.split(""));
+  const isWall = ch => ch === "#";
+
+  function boardSVG(str, truth) {
+    const g = parse(str), n = g.length, cs = 40, W = n * cs;
+    const t = truth ? parse(truth) : null;
+    let out = `<svg viewBox="0 0 ${W} ${W}" role="img" aria-label="Sokoban board">`;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const ch = g[r][c], x = c * cs, y = r * cs;
+      out += `<rect x="${x}" y="${y}" width="${cs}" height="${cs}" fill="${isWall(ch) ? C.wall : C.floor}" stroke="${C.line}" stroke-width="0.8"/>`;
+      if ("o*+".includes(ch)) out += `<circle cx="${x + cs / 2}" cy="${y + cs / 2}" r="${cs * 0.3}" fill="none" stroke="${C.target}" stroke-width="${cs * 0.065}"/>`;
+      if ("$*".includes(ch)) { const m = cs * 0.13; out += `<rect x="${x + m}" y="${y + m}" width="${cs - 2 * m}" height="${cs - 2 * m}" fill="${ch === "*" ? C.boxOk : C.box}" stroke="#000" stroke-width="1.4"/>`; }
+      if ("@+".includes(ch)) out += `<circle cx="${x + cs / 2}" cy="${y + cs / 2}" r="${cs * 0.27}" fill="${C.player}" stroke="#000" stroke-width="1.2"/>`;
+    }
+    if (t) for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (isWall(g[r][c]) !== isWall(t[r][c]) || ("$*".includes(g[r][c])) !== ("$*".includes(t[r][c])) || ("@+".includes(g[r][c])) !== ("@+".includes(t[r][c])))
+        out += `<rect x="${c * cs + 2}" y="${r * cs + 2}" width="${cs - 4}" height="${cs - 4}" fill="none" stroke="${C.wrong}" stroke-width="3"/>`;
+    }
+    return out + "</svg>";
+  }
+
+  const root = document.getElementById("explorer");
+  const steps = root.querySelector(".steps");
+  const label = j => j === 0 ? "now" : `t+${j}`;
+  const buttons = DEC.map((_, j) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label(j);
+    if (j > TRAINED) { b.classList.add("beyond"); b.title = "Beyond the trained depth of 4"; }
+    b.addEventListener("click", () => { stop(); show(j); });
+    steps.appendChild(b);
+    return b;
+  });
+  const play = document.createElement("button");
+  play.type = "button";
+  play.className = "play";
+  play.textContent = "Play the plan";
+  steps.appendChild(play);
+
+  root.querySelector('[data-board="input"]').innerHTML = boardSVG(SOL[0]);
+  let cur = 0, timer = null;
+
+  function show(j) {
+    cur = j;
+    buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === j)));
+    root.querySelector('[data-board="latent"]').innerHTML = boardSVG(DEC[j], SOL[j]);
+    root.querySelector('[data-board="solver"]').innerHTML = boardSVG(SOL[j]);
+    root.querySelector('[data-sub="latent"]').textContent = j === 0 ? "the current board" : `after planned move ${j}: ${MOVES[j]}`;
+    root.querySelector('[data-sub="solver"]').textContent = j === 0 ? "the true board" : `after move ${j}: ${MOVES[j]}`;
+    const v = root.querySelector(".verdict");
+    if (j === 0) v.innerHTML = "Group 0 holds the current board, decoded exactly. The action that PLAR writes is <b>Action: RIGHT</b>, the first move of its latent plan.";
+    else if (j <= TRAINED) v.innerHTML = `The planned move <b>${MOVES[j]}</b> matches the solver. ${j >= 2 ? "The few red cells are walls far from the box." : "The board matches the solver exactly."}`;
+    else v.innerHTML = `Step ${j} is <b>beyond the trained depth of 4</b>: PLAR was never trained to look this far ahead, yet the planned move <b>${MOVES[j]}</b> still matches the solver.`;
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; play.textContent = "Play the plan"; } }
+  play.addEventListener("click", () => {
+    if (timer) { stop(); return; }
+    let j = cur >= DEC.length - 1 ? 0 : cur;
+    show(j);
+    play.textContent = "Pause";
+    timer = setInterval(() => { j += 1; if (j >= DEC.length) { stop(); return; } show(j); }, 1300);
+  });
+  show(0);
+
+  // autoplay the muted video unless the visitor prefers reduced motion
+  const video = document.querySelector("video");
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) video.play().catch(() => {}); else video.pause(); }), { threshold: 0.4 });
+    io.observe(video);
+  }
+})();
+</script>
+</body>
+</html>
