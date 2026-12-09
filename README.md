@@ -1,8 +1,24 @@
-# PLAR: Look Ahead, Speak Once
+<div align="center">
 
-**Privileged latent reasoning for visual agents.** A vision-language agent looks at a screenshot of a puzzle, thinks in a handful of latent vectors instead of writing text, and outputs only its next move. During training, an exact solver teaches those latents to imagine the board several moves ahead. At test time the agent needs no solver, no text reasoning and no extra tokens.
+# Look Ahead, Speak Once: Latent Reasoning Distilled from Privileged Solver Plans for Long-Horizon Visual Puzzles
 
-**Paper:** arXiv (coming soon) · **Model:** [PLAR-Qwen3-VL-4B-Thinking on Hugging Face](https://huggingface.co/AmirhosseinAbaskohi/PLAR-Qwen3-VL-4B-Thinking)
+[Amirhossein Abaskohi](https://openreview.net/profile?id=~Amirhossein_Abaskohi1)¹, [Yuhang He](https://openreview.net/profile?id=~Yuhang_He3)², [Neel Joshi](https://openreview.net/profile?id=~Neel_Joshi1)², [Peter West](https://openreview.net/profile?id=~Peter_West1)¹, [Giuseppe Carenini](https://openreview.net/profile?id=~Giuseppe_Carenini2)¹, [Vibhav Vineet](https://openreview.net/profile?id=~Vibhav_Vineet5)²
+
+¹The University of British Columbia &nbsp;&nbsp;&nbsp; ²Microsoft Research
+
+<img src="assets/logos/ubc.svg" height="46" alt="The University of British Columbia"> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <img src="assets/logos/microsoft.svg" height="42" alt="Microsoft">
+
+[![arXiv](https://img.shields.io/badge/arXiv-coming_soon-b31b1b?logo=arxiv&logoColor=white)](#)
+[![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97_Hugging_Face-Model-ffcc4d)](https://huggingface.co/AmirhosseinAbaskohi/PLAR-Qwen3-VL-4B-Thinking)
+[![Website](https://img.shields.io/badge/Website-coming_soon-6250d6)](#)
+
+<a href="assets/PLAR_overview.mp4"><img src="assets/PLAR_overview_play.jpg" width="820" alt="PLAR overview video: PLAR against action-only and text-reasoning agents on Sokoban, a sliding puzzle and a memory maze"></a>
+
+<sub>Click to watch the overview video: puzzle races against other agents, the boards PLAR imagines in its latents, and its memory.</sub>
+
+</div>
+
+**PLAR: privileged latent reasoning for visual agents.** A vision-language agent looks at a screenshot of a puzzle, thinks in a handful of latent vectors instead of writing text, and outputs only its next move. During training, an exact solver teaches those latents to imagine the board several moves ahead. At test time the agent needs no solver, no text reasoning and no extra tokens.
 
 <p align="center">
   <img src="assets/teaser.png" width="520" alt="Success of PLAR with 10 latents per move compared with open and API models spending up to 8k thinking tokens per move, and with fine-tuned baselines">
