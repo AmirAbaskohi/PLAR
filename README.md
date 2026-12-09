@@ -10,7 +10,7 @@
 
 [![arXiv](https://img.shields.io/badge/arXiv-coming_soon-b31b1b?logo=arxiv&logoColor=white)](#)
 [![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97_Hugging_Face-Model-ffcc4d)](https://huggingface.co/AmirhosseinAbaskohi/PLAR-Qwen3-VL-4B-Thinking)
-[![Website](https://img.shields.io/badge/Website-coming_soon-6250d6)](#)
+[![Website](https://img.shields.io/badge/Website-PLAR-6250d6)](https://amirabaskohi.github.io/PLAR/)
 
 https://github.com/user-attachments/assets/f038f32b-2012-4d2a-9e32-7e1e628b2219
 
