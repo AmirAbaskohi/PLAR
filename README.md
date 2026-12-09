@@ -12,7 +12,7 @@
 [![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97_Hugging_Face-Model-ffcc4d)](https://huggingface.co/AmirhosseinAbaskohi/PLAR-Qwen3-VL-4B-Thinking)
 [![Website](https://img.shields.io/badge/Website-coming_soon-6250d6)](#)
 
-<a href="assets/PLAR_overview.mp4"><img src="assets/PLAR_overview_play.jpg" width="820" alt="PLAR overview video: PLAR against action-only and text-reasoning agents on Sokoban, a sliding puzzle and a memory maze"></a>
+https://github.com/user-attachments/assets/f038f32b-2012-4d2a-9e32-7e1e628b2219
 
 <sub>Click to watch the overview video: puzzle races against other agents, the boards PLAR imagines in its latents, and its memory.</sub>
 
