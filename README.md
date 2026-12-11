@@ -8,7 +8,7 @@
 
 <img src="assets/logos/ubc.svg" height="46" alt="The University of British Columbia"> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <img src="assets/logos/microsoft.svg" height="42" alt="Microsoft">
 
-[![arXiv](https://img.shields.io/badge/arXiv-coming_soon-b31b1b?logo=arxiv&logoColor=white)](#)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.15943-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2612.15943)
 [![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97_Hugging_Face-Models-ffcc4d)](https://huggingface.co/collections/AmirhosseinAbaskohi/plar)
 [![Website](https://img.shields.io/badge/Website-PLAR-6250d6)](https://amirabaskohi.github.io/PLAR/)
 
@@ -267,4 +267,16 @@ python src/qualitative.py probe  --ckpt $CK/plar-p1-s$S/final --envs $TRAIN soko
 
 ## Citation
 
-The BibTeX entry will be added once the paper is on arXiv.
+If you find PLAR useful, please cite:
+
+```bibtex
+@misc{abaskohi2026lookaheadspeakonce,
+      title={Look Ahead, Speak Once: Latent Reasoning Distilled from Privileged Solver Plans for Long-Horizon Visual Puzzles},
+      author={Amirhossein Abaskohi and Yuhang He and Neel Joshi and Peter West and Giuseppe Carenini and Vibhav Vineet},
+      year={2026},
+      eprint={2612.15943},
+      archivePrefix={arXiv},
+      primaryClass={cs.CL},
+      url={https://arxiv.org/abs/2612.15943},
+}
+```
